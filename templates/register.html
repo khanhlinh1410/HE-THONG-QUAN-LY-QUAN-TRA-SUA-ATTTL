@@ -1,0 +1,64 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Đăng ký tài khoản{% endblock %}
+
+{% block content %}
+
+<section class="login-card">
+    <div class="brand">🍵</div>
+
+    <h1>Tạo tài khoản mới</h1>
+    <p class="muted">Đăng ký sử dụng hệ thống ATTTL</p>
+
+    <form method="post">
+        <label>Họ và tên</label>
+        <input
+            type="text"
+            name="full_name"
+            placeholder="Nhập họ và tên"
+            maxlength="120"
+            required
+        >
+
+        <label>Tên đăng nhập</label>
+        <input
+            type="text"
+            name="username"
+            placeholder="Tạo tên đăng nhập"
+            minlength="3"
+            maxlength="50"
+            required
+        >
+
+        <label>Mật khẩu</label>
+        <input
+            type="password"
+            name="password"
+            placeholder="Ít nhất 8 ký tự"
+            minlength="8"
+            required
+        >
+
+        <label>Xác nhận mật khẩu</label>
+        <input
+            type="password"
+            name="confirm_password"
+            placeholder="Nhập lại mật khẩu"
+            required
+        >
+
+        <button type="submit" class="primary full">
+            Đăng ký tài khoản
+        </button>
+    </form>
+
+    <p style="margin-top: 20px;">
+        Đã có tài khoản?
+        <a href="{{ url_for('login') }}">Đăng nhập</a>
+    </p>
+
+    <small>Tài khoản mới mặc định được cấp quyền nhân viên.</small>
+</section>
+
+{% endblock %}

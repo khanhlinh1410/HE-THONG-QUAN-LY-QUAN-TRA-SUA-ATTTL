@@ -1,5 +1,5 @@
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 from datetime import date, datetime, time, timedelta
 
@@ -60,7 +60,7 @@ def money(value):
 
 
 # =========================
-# TRANG CHỦ VÀ ĐĂNG NHẬP
+# TRANG CHỦ
 # =========================
 
 @app.route("/")
@@ -70,8 +70,15 @@ def home():
     return redirect(url_for("login"))
 
 
+# =========================
+# ĐĂNG NHẬP
+# =========================
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -94,6 +101,76 @@ def login():
 
     return render_template("login.html")
 
+
+# =========================
+# ĐĂNG KÝ TÀI KHOẢN
+# =========================
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not full_name or not username or not password:
+            flash("Vui lòng nhập đầy đủ thông tin.", "error")
+            return render_template("register.html")
+
+        if len(full_name) > 120:
+            flash("Họ tên không được vượt quá 120 ký tự.", "error")
+            return render_template("register.html")
+
+        if len(username) < 3 or len(username) > 50:
+            flash("Tên đăng nhập phải từ 3 đến 50 ký tự.", "error")
+            return render_template("register.html")
+
+        if len(password) < 8:
+            flash("Mật khẩu phải có ít nhất 8 ký tự.", "error")
+            return render_template("register.html")
+
+        if password != confirm_password:
+            flash("Mật khẩu xác nhận không khớp.", "error")
+            return render_template("register.html")
+
+        existing_user = User.query.filter_by(
+            username=username
+        ).first()
+
+        if existing_user:
+            flash("Tên đăng nhập đã tồn tại.", "error")
+            return render_template("register.html")
+
+        try:
+            new_user = User(
+                username=username,
+                full_name=full_name,
+                role="staff",
+                active=True
+            )
+
+            new_user.set_password(password)
+
+            db.session.add(new_user)
+            db.session.commit()
+
+            flash("Đăng ký thành công. Hãy đăng nhập.", "success")
+            return redirect(url_for("login"))
+
+        except Exception:
+            db.session.rollback()
+            flash("Không thể đăng ký tài khoản. Vui lòng thử lại.", "error")
+
+    return render_template("register.html")
+
+
+# =========================
+# ĐĂNG XUẤT
+# =========================
 
 @app.route("/logout")
 def logout():
@@ -133,7 +210,6 @@ def crud_list(model, title, endpoint, fields, search_field=None):
 
     if endpoint == "products":
         q = q.filter(model.active == True)
-
     elif endpoint == "employees":
         q = q.filter(model.active == True)
 
@@ -396,13 +472,18 @@ def ingredient_save():
 @login_required
 @admin_required
 def inventory_move():
-    ing = db.session.get(
-        Ingredient,
-        int(request.form["ingredient_id"])
-    )
+    try:
+        ing = db.session.get(
+            Ingredient,
+            int(request.form["ingredient_id"])
+        )
 
-    qty = Decimal(request.form["quantity"])
-    kind = request.form["movement_type"]
+        qty = Decimal(request.form["quantity"])
+        kind = request.form["movement_type"]
+
+    except (ValueError, InvalidOperation, KeyError):
+        flash("Thông tin nhập/xuất kho không hợp lệ.", "error")
+        return redirect(url_for("inventory"))
 
     if not ing or qty <= 0 or kind not in ("IN", "OUT"):
         flash("Thông tin nhập/xuất kho không hợp lệ.", "error")
@@ -453,8 +534,13 @@ def orders():
         total = Decimal("0")
 
         for pid, qty_text in zip(product_ids, quantities):
-            p = db.session.get(Product, int(pid))
-            qty = int(qty_text)
+            try:
+                p = db.session.get(Product, int(pid))
+                qty = int(qty_text)
+            except (ValueError, TypeError):
+                db.session.rollback()
+                flash("Sản phẩm hoặc số lượng không hợp lệ.", "error")
+                return redirect(url_for("orders"))
 
             if not p or qty < 1 or not p.active:
                 db.session.rollback()
@@ -504,7 +590,6 @@ def reports():
     start_date = None
     end_date = None
 
-    # Lọc nhanh theo ngày, tháng hoặc năm
     if period == "today":
         start_date = today
         end_date = today
@@ -540,7 +625,6 @@ def reports():
     else:
         period = "all"
 
-    # Tạo điều kiện lọc thời gian
     filters = [Order.status == "PAID"]
 
     if start_date:
@@ -557,17 +641,12 @@ def reports():
             )
         )
 
-    # Tổng doanh thu trong khoảng thời gian
     revenue = db.session.query(
         func.coalesce(func.sum(Order.total), 0)
-    ).filter(
-        *filters
-    ).scalar()
+    ).filter(*filters).scalar()
 
-    # Số hóa đơn đã thanh toán trong khoảng thời gian
     order_count = Order.query.filter(*filters).count()
 
-    # Top 5 sản phẩm bán chạy trong khoảng thời gian
     best = db.session.query(
         Product.name,
         func.sum(OrderItem.quantity).label("qty")
