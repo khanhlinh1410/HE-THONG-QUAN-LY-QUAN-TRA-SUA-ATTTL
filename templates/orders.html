@@ -1,1 +1,256 @@
-{% extends 'base.html' %}{% block content %}<h1>Bán hàng và hóa đơn</h1><div class="panel"><h2>Tạo hóa đơn</h2><form method="post"><div id="items"><div class="form-grid order-row"><select name="product_id" required>{% for p in products %}<option value="{{ p.id }}">{{ p.name }} - {{ p.size }} - {{ p.price|money }}</option>{% endfor %}</select><input name="quantity" type="number" min="1" value="1" required></div></div><button class="primary">Thanh toán và lưu hóa đơn</button></form><p class="muted">Bản nền hiện tạo một dòng sản phẩm cho mỗi hóa đơn; nhóm có thể mở rộng giỏ hàng nhiều món ở sprint tiếp theo.</p></div><div class="panel"><h2>Lịch sử hóa đơn</h2><div class="table-wrap"><table><tr><th>Mã</th><th>Thời gian</th><th>Khách hàng</th><th>Tổng tiền</th><th>Trạng thái</th></tr>{% for o in orders %}<tr><td>#{{ o.id }}</td><td>{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ o.customer.name if o.customer else 'Khách lẻ' }}</td><td>{{ o.total|money }}</td><td>{{ o.status }}</td></tr>{% else %}<tr><td colspan="5">Chưa có hóa đơn.</td></tr>{% endfor %}</table></div></div>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block title %}Bán hàng - QUÁN TRÀ SỮA ATTTL{% endblock %}
+
+{% block content %}
+
+<div class="heading">
+    <h1>🧋 Bán hàng và hóa đơn</h1>
+    <p class="muted">Tạo đơn hàng và quản lý lịch sử giao dịch</p>
+</div>
+
+<!-- TẠO HÓA ĐƠN -->
+<div class="panel">
+    <h2>🛒 Tạo hóa đơn mới</h2>
+
+    {% if products %}
+
+    <form method="post" id="order-form">
+
+        <div id="items">
+
+            <div class="form-grid order-row">
+
+                <select name="product_id" class="product-select" required>
+                    <option value="">-- Chọn sản phẩm --</option>
+
+                    {% for p in products %}
+                    <option value="{{ p.id }}" data-price="{{ p.price }}">
+                        {{ p.name }} - Size {{ p.size }} - {{ p.price|money }}
+                    </option>
+                    {% endfor %}
+
+                </select>
+
+                <input
+                    name="quantity"
+                    class="quantity-input"
+                    type="number"
+                    min="1"
+                    value="1"
+                    required
+                >
+
+                <button type="button" class="remove-item">
+                    🗑️ Xóa
+                </button>
+
+            </div>
+
+        </div>
+
+        <template id="item-template">
+            <div class="form-grid order-row">
+
+                <select name="product_id" class="product-select" required>
+                    <option value="">-- Chọn sản phẩm --</option>
+
+                    {% for p in products %}
+                    <option value="{{ p.id }}" data-price="{{ p.price }}">
+                        {{ p.name }} - Size {{ p.size }} - {{ p.price|money }}
+                    </option>
+                    {% endfor %}
+
+                </select>
+
+                <input
+                    name="quantity"
+                    class="quantity-input"
+                    type="number"
+                    min="1"
+                    value="1"
+                    required
+                >
+
+                <button type="button" class="remove-item">
+                    🗑️ Xóa
+                </button>
+
+            </div>
+        </template>
+
+        <div style="margin: 18px 0;">
+            <button type="button" id="add-item">
+                ➕ Thêm sản phẩm
+            </button>
+        </div>
+
+        <div class="panel">
+            <h3>💰 Tổng thanh toán</h3>
+            <h2 id="total-price">0 đ</h2>
+        </div>
+
+        <button type="submit" class="primary">
+            💳 Thanh toán và lưu hóa đơn
+        </button>
+
+    </form>
+
+    {% else %}
+
+    <p>Chưa có sản phẩm nào. Em hãy thêm sản phẩm trước khi tạo hóa đơn.</p>
+
+    {% endif %}
+</div>
+
+
+<!-- LỊCH SỬ HÓA ĐƠN -->
+<div class="panel">
+
+    <h2>📋 Lịch sử hóa đơn</h2>
+
+    <div class="table-wrap">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Mã hóa đơn</th>
+                    <th>Thời gian</th>
+                    <th>Khách hàng</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for o in orders %}
+
+                <tr>
+
+                    <td>
+                        <a href="{{ url_for('order_detail', order_id=o.id) }}">
+                            #{{ o.id }}
+                        </a>
+                    </td>
+
+                    <td>
+                        {{ o.created_at.strftime('%d/%m/%Y %H:%M') }}
+                    </td>
+
+                    <td>
+                        {{ o.customer.name if o.customer else 'Khách lẻ' }}
+                    </td>
+
+                    <td>
+                        {{ o.total|money }}
+                    </td>
+
+                    <td>
+                        {% if o.status == 'PAID' %}
+                            <span>Đã thanh toán</span>
+                        {% else %}
+                            {{ o.status }}
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a href="{{ url_for('order_detail', order_id=o.id) }}">
+                            👁️ Xem chi tiết
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="6">Chưa có hóa đơn.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- JAVASCRIPT TÍNH TIỀN -->
+<script>
+
+    const items = document.getElementById("items");
+    const addButton = document.getElementById("add-item");
+    const template = document.getElementById("item-template");
+    const totalPrice = document.getElementById("total-price");
+
+    function calculateTotal() {
+
+        let total = 0;
+
+        document.querySelectorAll(".order-row").forEach(row => {
+
+            const select = row.querySelector(".product-select");
+            const quantity = row.querySelector(".quantity-input");
+
+            const option = select.options[select.selectedIndex];
+
+            const price = Number(option.dataset.price || 0);
+            const qty = Number(quantity.value || 0);
+
+            total += price * qty;
+
+        });
+
+        totalPrice.textContent =
+            new Intl.NumberFormat("vi-VN").format(total) + " đ";
+
+    }
+
+    addButton.addEventListener("click", function () {
+
+        const newItem = template.content.cloneNode(true);
+
+        items.appendChild(newItem);
+
+        calculateTotal();
+
+    });
+
+    items.addEventListener("change", calculateTotal);
+
+    items.addEventListener("input", calculateTotal);
+
+    items.addEventListener("click", function (event) {
+
+        if (event.target.classList.contains("remove-item")) {
+
+            const rows = items.querySelectorAll(".order-row");
+
+            if (rows.length > 1) {
+
+                event.target.closest(".order-row").remove();
+
+                calculateTotal();
+
+            } else {
+
+                alert("Hóa đơn phải có ít nhất một sản phẩm.");
+
+            }
+
+        }
+
+    });
+
+    calculateTotal();
+
+</script>
+
+{% endblock %}
