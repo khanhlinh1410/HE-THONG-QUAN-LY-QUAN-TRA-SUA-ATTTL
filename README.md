@@ -1,6 +1,7 @@
-# Hệ thống quản lý quán lục trà sữa
 
-Ứng dụng web MVP xây dựng bằng Python Flask và SQL Server.
+# HỆ THỐNG QUẢN LÝ QUÁN TRÀ SỮA ATTTL
+
+Ứng dụng web quản lý quán trà sữa được xây dựng bằng Python Flask và SQL Server.
 
 ## Chức năng hiện có
 - Đăng nhập / đăng xuất, mật khẩu được băm.
@@ -39,3 +40,4 @@ Tài khoản mặc định sau khi khởi tạo:
 
 ## Lưu ý quan trọng
 Đây là bản nền MVP để nhóm phát triển tiếp, chưa phải hệ thống POS triển khai thương mại. Chức năng trừ nguyên liệu cần được hoàn thiện theo định mức công thức pha chế; thanh toán điện tử, in hóa đơn máy in và phân quyền chi tiết cần tích hợp riêng.
+
