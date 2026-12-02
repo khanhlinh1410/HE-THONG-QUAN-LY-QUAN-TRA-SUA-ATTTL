@@ -1,0 +1,95 @@
+
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}QUÁN TRÀ SỮA ATTTL{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+{% if session.get('user_id') %}
+
+<aside class="sidebar">
+
+    <div class="brand-header">
+        <div class="brand">🧋</div>
+        <h2>QUÁN TRÀ SỮA<br>ATTTL</h2>
+        <p class="brand-slogan">♡ Ngọt ngào từng khoảnh khắc ♡</p>
+    </div>
+
+    <div class="sidebar-user">
+        <span>🌸</span>
+        <div>
+            <strong>{{ session.get('full_name') }}</strong>
+            <small>Quản trị hệ thống</small>
+        </div>
+    </div>
+
+    <div class="menu-title">MENU QUẢN LÝ</div>
+
+    <nav class="sidebar-menu">
+
+        <a href="{{ url_for('dashboard') }}">
+            <span>🏠</span> Tổng quan
+        </a>
+
+        <a href="{{ url_for('products') }}">
+            <span>🧋</span> Sản phẩm
+        </a>
+
+        <a href="{{ url_for('orders') }}">
+            <span>🛍️</span> Bán hàng & hóa đơn
+        </a>
+
+        <a href="{{ url_for('inventory') }}">
+            <span>📦</span> Kho nguyên liệu
+        </a>
+
+        <a href="{{ url_for('customers') }}">
+            <span>💗</span> Khách hàng
+        </a>
+
+        {% if session.get('role') == 'admin' %}
+
+        <a href="{{ url_for('employees') }}">
+            <span>👩🏻‍💼</span> Nhân viên
+        </a>
+
+        <a href="{{ url_for('reports') }}">
+            <span>📊</span> Thống kê
+        </a>
+
+        {% endif %}
+
+    </nav>
+
+    <div class="sidebar-bottom">
+        <div class="cute-message">🧸 Chúc bạn một ngày vui vẻ!</div>
+
+        <a href="{{ url_for('logout') }}" class="logout-link">
+            <span>🚪</span> Đăng xuất
+        </a>
+    </div>
+
+</aside>
+
+{% endif %}
+
+<main class="{% if session.get('user_id') %}content{% else %}login-wrap{% endif %}">
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+
+</main>
+
+</body>
+</html>

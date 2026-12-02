@@ -1,0 +1,5 @@
+IF DB_ID(N'QuanLyLucTraSua') IS NULL
+BEGIN
+    CREATE DATABASE QuanLyLucTraSua;
+END
+GO
