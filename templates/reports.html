@@ -1,1 +1,443 @@
-{% extends 'base.html' %}{% block content %}<h1>Thống kê và báo cáo</h1><section class="cards"><div class="stat"><span>Doanh thu đã thanh toán</span><strong>{{ revenue|money }}</strong></div><div class="stat"><span>Số hóa đơn đã thanh toán</span><strong>{{ order_count }}</strong></div></section><div class="panel"><h2>Top sản phẩm bán chạy</h2><table><tr><th>Sản phẩm</th><th>Số lượng bán</th></tr>{% for name,qty in best %}<tr><td>{{ name }}</td><td>{{ qty }}</td></tr>{% else %}<tr><td colspan="2">Chưa có dữ liệu bán hàng.</td></tr>{% endfor %}</table></div>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block title %}Báo cáo và thống kê - QUÁN TRÀ SỮA ATTTL{% endblock %}
+
+{% block content %}
+
+<style>
+.reports-page {
+    font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+    color: #513b3b;
+}
+
+.reports-header {
+    margin-bottom: 22px;
+}
+
+.reports-header h2 {
+    color: #8f526b;
+    font-size: 25px;
+    font-weight: 750;
+    margin-bottom: 7px;
+}
+
+.reports-header p {
+    color: #927b80;
+    margin: 0;
+}
+
+.filter-card {
+    background: #fff;
+    border: 1px solid #f1dce4;
+    border-radius: 17px;
+    padding: 22px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 15px rgba(130, 78, 95, 0.05);
+}
+
+.filter-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #8f526b;
+    margin-bottom: 16px;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(150px, 1fr));
+    gap: 15px;
+    align-items: end;
+}
+
+.filter-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    margin-bottom: 7px;
+    color: #72535c;
+}
+
+.filter-group input,
+.filter-group select {
+    width: 100%;
+    height: 43px;
+    border: 1px solid #e9cbd7;
+    border-radius: 10px;
+    padding: 0 12px;
+    color: #513b3b;
+    background: #fffafd;
+    outline: none;
+    font-family: inherit;
+}
+
+.filter-group input:focus,
+.filter-group select:focus {
+    border-color: #d68eaa;
+    box-shadow: 0 0 0 3px rgba(214, 142, 170, 0.12);
+}
+
+.filter-actions {
+    display: flex;
+    gap: 9px;
+    margin-top: 17px;
+    flex-wrap: wrap;
+}
+
+.btn-filter,
+.btn-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 19px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.btn-filter {
+    border: none;
+    background: #d982a4;
+    color: white;
+}
+
+.btn-filter:hover {
+    background: #c96d91;
+}
+
+.btn-reset {
+    border: 1px solid #ebcbd8;
+    background: #fff7fa;
+    color: #965b73;
+}
+
+.btn-reset:hover {
+    background: #fceaf1;
+}
+
+.filter-note {
+    margin-top: 13px;
+    font-size: 12px;
+    color: #9b858c;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 17px;
+    margin-bottom: 23px;
+}
+
+.stat-card {
+    background: white;
+    border: 1px solid #f1dce4;
+    border-radius: 17px;
+    padding: 22px;
+    box-shadow: 0 4px 15px rgba(130, 78, 95, 0.05);
+    min-width: 0;
+}
+
+.stat-label {
+    font-size: 13px;
+    color: #927b80;
+    margin-bottom: 12px;
+}
+
+.stat-value {
+    font-size: 25px;
+    font-weight: 800;
+    color: #92546d;
+    overflow-wrap: anywhere;
+}
+
+.stat-description {
+    font-size: 12px;
+    color: #aa9299;
+    margin-top: 8px;
+}
+
+.report-card {
+    background: white;
+    border: 1px solid #f1dce4;
+    border-radius: 17px;
+    padding: 23px;
+    box-shadow: 0 4px 15px rgba(130, 78, 95, 0.05);
+}
+
+.report-card h3 {
+    font-size: 17px;
+    font-weight: 750;
+    color: #8f526b;
+    margin: 0 0 19px;
+}
+
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.report-table th {
+    background: #fff2f6;
+    color: #89566b;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 13px;
+    text-align: left;
+}
+
+.report-table td {
+    padding: 14px 13px;
+    border-bottom: 1px solid #f5e8ed;
+    font-size: 13px;
+}
+
+.report-table tr:last-child td {
+    border-bottom: none;
+}
+
+.rank-number {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #fff0f5;
+    color: #a75f7d;
+    font-weight: 750;
+}
+
+.quantity-text {
+    font-weight: 750;
+    color: #92546d;
+}
+
+.bar-track {
+    width: 100%;
+    height: 9px;
+    border-radius: 20px;
+    background: #f8eaf0;
+    overflow: hidden;
+    margin-top: 8px;
+}
+
+.bar-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(90deg, #e9a5bd, #c87999);
+}
+
+.empty-report {
+    text-align: center;
+    padding: 35px 15px;
+    color: #a18b92;
+    font-size: 14px;
+}
+
+@media (max-width: 850px) {
+    .filter-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 550px) {
+    .filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-card {
+        overflow-x: auto;
+    }
+
+    .report-table {
+        min-width: 450px;
+    }
+}
+</style>
+
+<div class="reports-page">
+
+    <div class="reports-header">
+        <h2>📊 Báo cáo và thống kê</h2>
+        <p>Theo dõi doanh thu, số lượng hóa đơn và sản phẩm bán chạy</p>
+    </div>
+
+    <div class="filter-card">
+        <div class="filter-title">🔎 Bộ lọc thời gian</div>
+
+        <form method="GET" action="{{ url_for('reports') }}">
+
+            <div class="filter-grid">
+
+                <div class="filter-group">
+                    <label>Khoảng thời gian</label>
+                    <select name="period" id="period">
+                        <option value="all"
+                            {% if period == 'all' %}selected{% endif %}>
+                            Tất cả thời gian
+                        </option>
+
+                        <option value="today"
+                            {% if period == 'today' %}selected{% endif %}>
+                            Hôm nay
+                        </option>
+
+                        <option value="month"
+                            {% if period == 'month' %}selected{% endif %}>
+                            Tháng này
+                        </option>
+
+                        <option value="year"
+                            {% if period == 'year' %}selected{% endif %}>
+                            Năm nay
+                        </option>
+
+                        <option value="custom"
+                            {% if period == 'custom' %}selected{% endif %}>
+                            Tùy chọn ngày
+                        </option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label>Từ ngày</label>
+                    <input
+                        type="date"
+                        name="start_date"
+                        value="{{ start_date }}"
+                    >
+                </div>
+
+                <div class="filter-group">
+                    <label>Đến ngày</label>
+                    <input
+                        type="date"
+                        name="end_date"
+                        value="{{ end_date }}"
+                    >
+                </div>
+
+            </div>
+
+            <div class="filter-actions">
+                <button type="submit" class="btn-filter">
+                    Áp dụng bộ lọc
+                </button>
+
+                <a href="{{ url_for('reports') }}" class="btn-reset">
+                    Xóa bộ lọc
+                </a>
+            </div>
+
+            <div class="filter-note">
+                Chọn ngày, tháng, năm hoặc nhập khoảng thời gian tùy chọn
+                để xem báo cáo tương ứng
+            </div>
+
+        </form>
+    </div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-label">💰 Tổng doanh thu</div>
+            <div class="stat-value">{{ revenue|money }}</div>
+            <div class="stat-description">
+                Tổng tiền từ các hóa đơn đã thanh toán
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">🧾 Số hóa đơn</div>
+            <div class="stat-value">{{ order_count }}</div>
+            <div class="stat-description">
+                Số hóa đơn đã thanh toán
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">🥤 Sản phẩm bán chạy</div>
+            <div class="stat-value">
+                {% if best %}
+                    {{ best[0].name }}
+                {% else %}
+                    Chưa có dữ liệu
+                {% endif %}
+            </div>
+            <div class="stat-description">
+                Sản phẩm có số lượng bán cao nhất
+            </div>
+        </div>
+
+    </div>
+
+    <div class="report-card">
+
+        <h3>🏆 Top 5 sản phẩm bán chạy</h3>
+
+        {% if best %}
+
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Thứ hạng</th>
+                    <th>Tên sản phẩm</th>
+                    <th>Số lượng bán</th>
+                    <th>Tỷ lệ so với sản phẩm dẫn đầu</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in best %}
+                <tr>
+                    <td>
+                        <span class="rank-number">{{ loop.index }}</span>
+                    </td>
+
+                    <td><strong>{{ item.name }}</strong></td>
+
+                    <td>
+                        <span class="quantity-text">
+                            {{ item.qty }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% set percent = (item.qty / best[0].qty * 100) if best[0].qty else 0 %}
+                        <strong>{{ "%.1f"|format(percent) }}%</strong>
+
+                        <div class="bar-track">
+                            <div
+                                class="bar-fill"
+                                style="width: {{ percent }}%;"
+                            ></div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% else %}
+
+        <div class="empty-report">
+            <div style="font-size: 35px; margin-bottom: 10px;">📋</div>
+            <strong>Chưa có dữ liệu thống kê</strong>
+            <p>Không tìm thấy hóa đơn đã thanh toán trong khoảng thời gian này</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

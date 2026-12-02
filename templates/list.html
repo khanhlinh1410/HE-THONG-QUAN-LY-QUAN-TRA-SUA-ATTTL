@@ -1,5 +1,494 @@
-{% extends 'base.html' %}{% block content %}<div class="heading"><h1>{{ title }}</h1><form method="get"><input name="q" placeholder="Tìm kiếm..." value="{{ term }}"><button>Tìm</button></form></div>
-<div class="panel"><h2>Thêm dữ liệu</h2><form method="post" action="{{ url_for('product_save') if endpoint == 'products' else url_for('customer_save') if endpoint == 'customers' else url_for('employee_save') if endpoint == 'employees' else url_for('ingredient_save') }}" class="form-grid">
-{% if endpoint == 'products' %}<input name="name" placeholder="Tên sản phẩm" required><input name="category" placeholder="Danh mục" value="Lục trà"><select name="size"><option>S</option><option selected>M</option><option>L</option></select><input name="price" type="number" min="0" step="1000" placeholder="Giá bán" required><input name="topping" placeholder="Topping">{% elif endpoint == 'customers' %}<input name="name" placeholder="Họ tên" required><input name="phone" placeholder="Số điện thoại"><input name="email" placeholder="Email">{% elif endpoint == 'employees' %}<input name="name" placeholder="Họ tên" required><input name="phone" placeholder="Số điện thoại"><input name="position" placeholder="Chức vụ"><input name="shift" placeholder="Ca làm">{% else %}<input name="name" placeholder="Tên nguyên liệu" required><input name="unit" placeholder="Đơn vị" value="kg"><input name="quantity" type="number" step="0.01" placeholder="Số lượng tồn"><input name="min_quantity" type="number" step="0.01" placeholder="Mức cảnh báo"><input name="supplier" placeholder="Nhà cung cấp">{% endif %}<button class="primary">Lưu mới</button></form></div>
-<div class="panel"><h2>Danh sách</h2><div class="table-wrap"><table><thead><tr>{% for key,label in fields %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>{% for row in rows %}<tr>{% for key,label in fields %}<td>{{ row|attr(key) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ fields|length }}">Chưa có dữ liệu.</td></tr>{% endfor %}</tbody></table></div></div>
-{% if endpoint == 'inventory' %}<div class="panel"><h2>Nhập / xuất kho</h2><form method="post" action="{{ url_for('inventory_move') }}" class="form-grid"><select name="ingredient_id">{% for row in rows %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select><select name="movement_type"><option value="IN">Nhập kho</option><option value="OUT">Xuất kho</option></select><input name="quantity" type="number" step="0.01" min="0.01" placeholder="Số lượng" required><input name="note" placeholder="Ghi chú"><button class="primary">Cập nhật kho</button></form></div>{% endif %}{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - QUÁN TRÀ SỮA ATTTL{% endblock %}
+
+{% block content %}
+
+<style>
+.management-page {
+    font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+    font-size: 14px;
+    color: #513b3b;
+}
+
+.management-page h1 {
+    font-size: 24px;
+    color: #754b52;
+    margin-bottom: 18px;
+}
+
+.management-page h2 {
+    font-size: 18px;
+    color: #754b52;
+    margin-bottom: 15px;
+}
+
+.management-page h3 {
+    font-size: 15px;
+    color: #754b52;
+}
+
+.management-page .panel {
+    background: #fff;
+    border: 1px solid #f3dce3;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(120, 70, 80, 0.05);
+}
+
+.management-page .heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.management-page input,
+.management-page select,
+.management-page button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 9px 11px;
+    border: 1px solid #e8cbd4;
+    border-radius: 8px;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.management-page input,
+.management-page select {
+    background: #fff;
+    color: #513b3b;
+}
+
+.management-page input:focus,
+.management-page select:focus {
+    outline: none;
+    border-color: #d98da6;
+}
+
+.management-page button {
+    cursor: pointer;
+    background: #fff0f4;
+    color: #92566b;
+    border: 1px solid #edcfda;
+    font-weight: 600;
+}
+
+.management-page button:hover {
+    background: #f9dce6;
+}
+
+.management-page button.primary {
+    background: #d987a3;
+    color: white;
+    border-color: #d987a3;
+}
+
+.management-page button.primary:hover {
+    background: #c66e8d;
+}
+
+.management-page button.danger {
+    background: #fff0ed;
+    color: #b64e4e;
+    border-color: #efc4bd;
+}
+
+.management-page .form-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.management-page .form-grid input,
+.management-page .form-grid select {
+    flex: 1 1 160px;
+    min-width: 130px;
+}
+
+.management-page .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.management-page table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.management-page th {
+    background: #fff0f4;
+    color: #754b52;
+    font-weight: 700;
+}
+
+.management-page th,
+.management-page td {
+    padding: 11px 10px;
+    border-bottom: 1px solid #f2e5e9;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.management-page tr:hover td {
+    background: #fffafb;
+}
+
+.management-page .edit-panel {
+    background: #fff8fa;
+    padding: 15px;
+    border-radius: 10px;
+    border: 1px solid #f2dce3;
+}
+
+.management-page .action-buttons {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.management-page .empty {
+    text-align: center;
+    color: #997f85;
+    padding: 25px;
+}
+
+@media(max-width: 700px) {
+    .management-page .heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .management-page .heading form {
+        width: 100%;
+    }
+}
+</style>
+
+<div class="management-page">
+
+    <div class="heading">
+        <h1>{{ title }}</h1>
+
+        <form method="get">
+            <input
+                type="text"
+                name="q"
+                placeholder="Tìm kiếm..."
+                value="{{ term }}"
+            >
+            <button type="submit">🔍 Tìm kiếm</button>
+        </form>
+    </div>
+
+    <!-- THÊM DỮ LIỆU -->
+    <div class="panel">
+        <h2>➕ Thêm dữ liệu mới</h2>
+
+        <form method="post"
+              action="{{ url_for('product_save') if endpoint == 'products' else url_for('customer_save') if endpoint == 'customers' else url_for('employee_save') if endpoint == 'employees' else url_for('ingredient_save') }}"
+              class="form-grid">
+
+            {% if endpoint == 'products' %}
+
+                <input name="name" placeholder="Tên sản phẩm" required>
+                <input name="category" placeholder="Danh mục" value="Trà sữa">
+
+                <select name="size">
+                    <option value="S">Size S</option>
+                    <option value="M" selected>Size M</option>
+                    <option value="L">Size L</option>
+                </select>
+
+                <input name="price" type="number" min="0"
+                       step="1000" placeholder="Giá bán" required>
+
+                <input name="topping" placeholder="Topping">
+
+            {% elif endpoint == 'customers' %}
+
+                <input name="name" placeholder="Họ tên khách hàng" required>
+                <input name="phone" placeholder="Số điện thoại">
+                <input name="email" type="email" placeholder="Email">
+
+                <input name="points" type="number" min="0"
+                       value="0" placeholder="Điểm tích lũy">
+
+            {% elif endpoint == 'employees' %}
+
+                <input name="name" placeholder="Họ tên nhân viên" required>
+                <input name="phone" placeholder="Số điện thoại">
+                <input name="position" placeholder="Chức vụ" value="Nhân viên">
+                <input name="shift" placeholder="Ca làm" value="Chưa xếp ca">
+
+            {% elif endpoint == 'inventory' %}
+
+                <input name="name" placeholder="Tên nguyên liệu" required>
+                <input name="unit" placeholder="Đơn vị" value="kg">
+
+                <input name="quantity" type="number" min="0"
+                       step="0.01" placeholder="Số lượng tồn" value="0">
+
+                <input name="min_quantity" type="number" min="0"
+                       step="0.01" placeholder="Mức cảnh báo" value="0">
+
+                <input name="supplier" placeholder="Nhà cung cấp">
+
+            {% endif %}
+
+            <button type="submit" class="primary">
+                💾 Lưu mới
+            </button>
+        </form>
+    </div>
+
+    <!-- DANH SÁCH -->
+    <div class="panel">
+        <h2>📋 Danh sách dữ liệu</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        {% for key, label in fields %}
+                            <th>{{ label }}</th>
+                        {% endfor %}
+
+                        {% if endpoint in ['products', 'customers', 'employees'] %}
+                            <th>Thao tác</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for row in rows %}
+
+                    <tr>
+                        {% for key, label in fields %}
+                            <td>
+                                {% if key == 'price' %}
+                                    {{ row|attr(key)|money }}
+                                {% else %}
+                                    {{ row|attr(key) if row|attr(key) is not none else '' }}
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+
+                        {% if endpoint in ['products', 'customers', 'employees'] %}
+                        <td>
+                            <div class="action-buttons">
+
+                                {% if endpoint == 'products' %}
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-product-{{ row.id }}').style.display='table-row'">
+                                        ✏️ Sửa
+                                    </button>
+
+                                    <form method="post"
+                                          action="{{ url_for('product_delete', pid=row.id) }}"
+                                          onsubmit="return confirm('Em có chắc muốn ngừng kinh doanh sản phẩm này không?')">
+                                        <button type="submit" class="danger">
+                                            🗑️ Ngừng kinh doanh
+                                        </button>
+                                    </form>
+
+                                {% elif endpoint == 'customers' %}
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-customer-{{ row.id }}').style.display='table-row'">
+                                        ✏️ Sửa
+                                    </button>
+
+                                    <form method="post"
+                                          action="{{ url_for('customer_delete', cid=row.id) }}"
+                                          onsubmit="return confirm('Em có chắc muốn xóa khách hàng này không?')">
+                                        <button type="submit" class="danger">
+                                            🗑️ Xóa
+                                        </button>
+                                    </form>
+
+                                {% elif endpoint == 'employees' %}
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-employee-{{ row.id }}').style.display='table-row'">
+                                        ✏️ Sửa
+                                    </button>
+
+                                    <form method="post"
+                                          action="{{ url_for('employee_delete', eid=row.id) }}"
+                                          onsubmit="return confirm('Em có chắc muốn ngừng hoạt động nhân viên này không?')">
+                                        <button type="submit" class="danger">
+                                            🗑️ Ngừng hoạt động
+                                        </button>
+                                    </form>
+                                {% endif %}
+
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+
+                    <!-- SỬA SẢN PHẨM -->
+                    {% if endpoint == 'products' %}
+                    <tr id="edit-product-{{ row.id }}" style="display:none">
+                        <td colspan="{{ fields|length + 1 }}">
+                            <div class="edit-panel">
+                                <h3>✏️ Chỉnh sửa sản phẩm</h3>
+
+                                <form method="post"
+                                      action="{{ url_for('product_save') }}"
+                                      class="form-grid">
+
+                                    <input type="hidden" name="id" value="{{ row.id }}">
+                                    <input name="name" value="{{ row.name }}" required>
+                                    <input name="category" value="{{ row.category }}">
+
+                                    <select name="size">
+                                        <option value="S" {% if row.size == 'S' %}selected{% endif %}>Size S</option>
+                                        <option value="M" {% if row.size == 'M' %}selected{% endif %}>Size M</option>
+                                        <option value="L" {% if row.size == 'L' %}selected{% endif %}>Size L</option>
+                                    </select>
+
+                                    <input name="price" type="number" min="0"
+                                           step="1000" value="{{ row.price }}" required>
+
+                                    <input name="topping" value="{{ row.topping or '' }}">
+
+                                    <button type="submit" class="primary">💾 Lưu thay đổi</button>
+
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-product-{{ row.id }}').style.display='none'">
+                                        Đóng
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                    <!-- SỬA KHÁCH HÀNG -->
+                    {% if endpoint == 'customers' %}
+                    <tr id="edit-customer-{{ row.id }}" style="display:none">
+                        <td colspan="{{ fields|length + 1 }}">
+                            <div class="edit-panel">
+                                <h3>✏️ Chỉnh sửa khách hàng</h3>
+
+                                <form method="post"
+                                      action="{{ url_for('customer_save') }}"
+                                      class="form-grid">
+
+                                    <input type="hidden" name="id" value="{{ row.id }}">
+                                    <input name="name" value="{{ row.name }}" placeholder="Họ tên" required>
+                                    <input name="phone" value="{{ row.phone or '' }}" placeholder="Số điện thoại">
+                                    <input name="email" type="email" value="{{ row.email or '' }}" placeholder="Email">
+                                    <input name="points" type="number" min="0" value="{{ row.points }}" placeholder="Điểm tích lũy">
+
+                                    <button type="submit" class="primary">💾 Lưu thay đổi</button>
+
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-customer-{{ row.id }}').style.display='none'">
+                                        Đóng
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                    <!-- SỬA NHÂN VIÊN -->
+                    {% if endpoint == 'employees' %}
+                    <tr id="edit-employee-{{ row.id }}" style="display:none">
+                        <td colspan="{{ fields|length + 1 }}">
+                            <div class="edit-panel">
+                                <h3>✏️ Chỉnh sửa thông tin nhân viên</h3>
+
+                                <form method="post"
+                                      action="{{ url_for('employee_save') }}"
+                                      class="form-grid">
+
+                                    <input type="hidden" name="id" value="{{ row.id }}">
+
+                                    <input name="name"
+                                           value="{{ row.name }}"
+                                           placeholder="Họ tên nhân viên"
+                                           required>
+
+                                    <input name="phone"
+                                           value="{{ row.phone or '' }}"
+                                           placeholder="Số điện thoại">
+
+                                    <input name="position"
+                                           value="{{ row.position or 'Nhân viên' }}"
+                                           placeholder="Chức vụ">
+
+                                    <input name="shift"
+                                           value="{{ row.shift or 'Chưa xếp ca' }}"
+                                           placeholder="Ca làm">
+
+                                    <button type="submit" class="primary">
+                                        💾 Lưu thay đổi
+                                    </button>
+
+                                    <button type="button"
+                                            onclick="document.getElementById('edit-employee-{{ row.id }}').style.display='none'">
+                                        Đóng
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                    {% else %}
+                    <tr>
+                        <td colspan="{{ fields|length + (1 if endpoint in ['products', 'customers', 'employees'] else 0) }}"
+                            class="empty">
+                            Chưa có dữ liệu.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- NHẬP XUẤT KHO -->
+    {% if endpoint == 'inventory' %}
+    <div class="panel">
+        <h2>📦 Nhập / xuất kho</h2>
+
+        <form method="post"
+              action="{{ url_for('inventory_move') }}"
+              class="form-grid">
+
+            <select name="ingredient_id" required>
+                {% for row in rows %}
+                    <option value="{{ row.id }}">{{ row.name }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="movement_type">
+                <option value="IN">Nhập kho</option>
+                <option value="OUT">Xuất kho</option>
+            </select>
+
+            <input name="quantity" type="number" min="0.01"
+                   step="0.01" placeholder="Số lượng" required>
+
+            <input name="note" placeholder="Ghi chú">
+
+            <button type="submit" class="primary">
+                Cập nhật kho
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+</div>
+
+{% endblock %}

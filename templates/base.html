@@ -27,7 +27,13 @@
         <span>🌸</span>
         <div>
             <strong>{{ session.get('full_name') }}</strong>
-            <small>Quản trị hệ thống</small>
+            <small>
+                {% if session.get('role') == 'admin' %}
+                    Quản trị viên
+                {% else %}
+                    Nhân viên
+                {% endif %}
+            </small>
         </div>
     </div>
 
@@ -47,15 +53,15 @@
             <span>🛍️</span> Bán hàng & hóa đơn
         </a>
 
-        <a href="{{ url_for('inventory') }}">
-            <span>📦</span> Kho nguyên liệu
-        </a>
-
         <a href="{{ url_for('customers') }}">
             <span>💗</span> Khách hàng
         </a>
 
         {% if session.get('role') == 'admin' %}
+
+        <a href="{{ url_for('inventory') }}">
+            <span>📦</span> Kho nguyên liệu
+        </a>
 
         <a href="{{ url_for('employees') }}">
             <span>👩🏻‍💼</span> Nhân viên
